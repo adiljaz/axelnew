@@ -15,53 +15,71 @@ class TodoRepositoryImpl implements TodoRepository {
 
   @override
   Future<List<TodoItem>> fetchTodos({required int page, required int limit}) async {
-    try {
-      // Calculate start for pagination
-      final start = page * limit;
-      
-      // Fetch paginated data from JSONPlaceholder
-      final uri = Uri.parse('https://jsonplaceholder.typicode.com/todos?_start=$start&_limit=$limit');
-      
-      final response = await http.get(
-        uri,
-        headers: {'Accept': 'application/json'},
-      ).timeout(
-        const Duration(seconds: 10),
-        onTimeout: () => throw Exception('Request timeout'),
-      );
+    const maxRetries = 3;
+    int retryCount = 0;
+    
+    while (retryCount < maxRetries) {
+      try {
+        // Calculate start for pagination
+        final start = page * limit;
+        
+        // Use HTTPS for better compatibility in release mode
+        final uri = Uri.parse('https://jsonplaceholder.typicode.com/todos?_start=$start&_limit=$limit');
+        
+        final response = await http.get(
+          uri,
+          headers: {
+            'Accept': 'application/json',
+            'User-Agent': 'Flutter-Todo-App/1.0',
+            'Connection': 'keep-alive',
+          },
+        ).timeout(
+          const Duration(seconds: 20),
+          onTimeout: () => throw Exception('Request timeout after 20 seconds'),
+        );
 
-      if (response.statusCode != 200) {
-        throw Exception('Failed to fetch todos: ${response.statusCode}');
+        if (response.statusCode != 200) {
+          throw Exception('API returned status ${response.statusCode}: ${response.body}');
+        }
+
+        final data = jsonDecode(response.body) as List<dynamic>;
+        
+        if (data.isEmpty) {
+          return [];
+        }
+
+        // Get cached todos to preserve favorite status
+        final cached = await loadCachedTodos();
+        final favoritesById = {
+          for (final item in cached) item.id: item.isFavorite,
+        };
+
+        final fetched = data
+            .map((json) => TodoModel.fromJson(
+                  json as Map<String, dynamic>,
+                  isFavorite: favoritesById[json['id'] as int] ?? false,
+                ))
+            .toList();
+
+        return fetched;
+      } catch (e) {
+        retryCount++;
+        
+        if (retryCount >= maxRetries) {
+          // Return cached data if available, otherwise rethrow
+          final cached = await loadCachedTodos();
+          if (cached.isNotEmpty) {
+            return cached;
+          }
+          throw Exception('Failed to fetch todos after $maxRetries attempts: $e');
+        }
+        
+        // Wait before retrying (exponential backoff)
+        await Future.delayed(Duration(milliseconds: 1000 * retryCount));
       }
-
-      final data = jsonDecode(response.body) as List<dynamic>;
-      
-      if (data.isEmpty) {
-        return [];
-      }
-
-      // Get cached todos to preserve favorite status
-      final cached = await loadCachedTodos();
-      final favoritesById = {
-        for (final item in cached) item.id: item.isFavorite,
-      };
-
-      final fetched = data
-          .map((json) => TodoModel.fromJson(
-                json as Map<String, dynamic>,
-                isFavorite: favoritesById[json['id'] as int] ?? false,
-              ))
-          .toList();
-
-      return fetched;
-    } catch (e) {
-      // Return cached data if available, otherwise rethrow
-      final cached = await loadCachedTodos();
-      if (cached.isNotEmpty) {
-        return cached;
-      }
-      throw Exception('Failed to fetch todos: $e');
     }
+    
+    throw Exception('Unexpected error in fetchTodos');
   }
 
   @override

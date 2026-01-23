@@ -19,6 +19,10 @@ android {
         jvmTarget = JavaVersion.VERSION_17.toString()
     }
 
+    buildFeatures {
+        buildConfig = true
+    }
+
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.example.forinterview"
@@ -35,6 +39,13 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            
+            // Disable shrinking for now to avoid R8 issues
+            isMinifyEnabled = false
+            isShrinkResources = false
+        }
+        debug {
+            buildConfigField("boolean", "DEBUG_NETWORK", "true")
         }
     }
 }

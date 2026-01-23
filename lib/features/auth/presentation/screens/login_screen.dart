@@ -1,20 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:forinterview/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:forinterview/features/auth/presentation/bloc/login_bloc.dart';
 
-class LoginScreen extends StatefulWidget {
+class LoginScreen extends StatelessWidget {
   const LoginScreen({Key? key}) : super(key: key);
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  Widget build(BuildContext context) {
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (_) => LoginBloc()),
+      ],
+      child: const _LoginForm(),
+    );
+  }
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginForm extends StatefulWidget {
+  const _LoginForm();
+
+  @override
+  State<_LoginForm> createState() => _LoginFormState();
+}
+
+class _LoginFormState extends State<_LoginForm> {
   final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
-  bool _rememberMe = false;
-  bool _isPasswordVisible = false;
 
   @override
   void dispose() {
@@ -89,31 +102,33 @@ class _LoginScreenState extends State<LoginScreen> {
     // Adjust for keyboard
     final bottomPadding = keyboardHeight > 0 ? keyboardHeight + 20 : 0;
     
-    return Scaffold(
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Theme.of(context).colorScheme.primary,
-              Theme.of(context).colorScheme.tertiary,
-            ],
-          ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: cardWidth),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: horizontalPadding, 
-                  vertical: verticalPadding,
-                ),
-                child: Container(
-                  padding: EdgeInsets.all(cardPadding),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.95),
+    return BlocBuilder<LoginBloc, LoginState>(
+      builder: (context, loginState) {
+        return Scaffold(
+          body: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Theme.of(context).colorScheme.primary,
+                  Theme.of(context).colorScheme.tertiary,
+                ],
+              ),
+            ),
+            child: SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: cardWidth),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: horizontalPadding, 
+                      vertical: verticalPadding,
+                    ),
+                    child: Container(
+                      padding: EdgeInsets.all(cardPadding),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.95),
                     borderRadius: BorderRadius.circular(24),
                     boxShadow: [
                       BoxShadow(
@@ -206,20 +221,18 @@ class _LoginScreenState extends State<LoginScreen> {
                             SizedBox(height: spacing),
                             TextFormField(
                               controller: _passwordController,
-                              obscureText: !_isPasswordVisible,
+                              obscureText: !loginState.isPasswordVisible,
                               decoration: InputDecoration(
                                 labelText: 'Password',
                                 prefixIcon: const Icon(Icons.lock_outline),
                                 suffixIcon: IconButton(
                                   icon: Icon(
-                                    _isPasswordVisible
+                                    loginState.isPasswordVisible
                                         ? Icons.visibility_off
                                         : Icons.visibility,
                                   ),
                                   onPressed: () {
-                                    setState(() {
-                                      _isPasswordVisible = !_isPasswordVisible;
-                                    });
+                                    context.read<LoginBloc>().add(const LoginPasswordVisibilityToggled());
                                   },
                                 ),
                                 border: OutlineInputBorder(
@@ -239,11 +252,9 @@ class _LoginScreenState extends State<LoginScreen> {
                             Row(
                               children: [
                                 Checkbox(
-                                  value: _rememberMe,
+                                  value: loginState.rememberMe,
                                   onChanged: (value) {
-                                    setState(() {
-                                      _rememberMe = value ?? false;
-                                    });
+                                    context.read<LoginBloc>().add(LoginRememberMeToggled(value ?? false));
                                   },
                                 ),
                                 Text(
@@ -366,7 +377,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                                     AuthEvent.loginRequested(
                                                       username: _usernameController.text.trim(),
                                                       password: _passwordController.text.trim(),
-                                                      rememberMe: _rememberMe,
+                                                      rememberMe: loginState.rememberMe,
                                                     ),
                                                   );
                                             }
@@ -422,6 +433,8 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ),
-    );
+      );
+    }
+  );
   }
 }

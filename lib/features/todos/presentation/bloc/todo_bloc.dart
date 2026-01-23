@@ -101,9 +101,21 @@ class TodoBloc extends Bloc<TodoEvent, TodoState> {
         isLoadingMore: false,
       ));
     } catch (e) {
+      String errorMessage = 'Failed to load tasks';
+      
+      if (e.toString().contains('timeout')) {
+        errorMessage = 'Network timeout. Please check your connection.';
+      } else if (e.toString().contains('SocketException')) {
+        errorMessage = 'No internet connection. Please check your network.';
+      } else if (e.toString().contains('404')) {
+        errorMessage = 'Service not available. Please try again later.';
+      } else if (e.toString().contains('500')) {
+        errorMessage = 'Server error. Please try again later.';
+      }
+      
       emit(state.copyWith(
         status: state.todos.isEmpty ? TodoStatus.failure : state.status,
-        errorMessage: 'Failed to fetch todos. Showing cached data if available.',
+        errorMessage: errorMessage,
         isLoadingMore: false,
       ));
     }
