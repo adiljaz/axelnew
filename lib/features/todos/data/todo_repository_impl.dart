@@ -15,24 +15,53 @@ class TodoRepositoryImpl implements TodoRepository {
 
   @override
   Future<List<TodoItem>> fetchTodos({required int page, required int limit}) async {
-    final start = page * limit;
-    final uri = Uri.parse('https://jsonplaceholder.typicode.com/todos?_start=$start&_limit=$limit');
-    final response = await http.get(uri);
-    if (response.statusCode != 200) {
-      throw Exception('Failed to fetch todos');
+    try {
+      // Calculate start for pagination
+      final start = page * limit;
+      
+      // Fetch paginated data from JSONPlaceholder
+      final uri = Uri.parse('https://jsonplaceholder.typicode.com/todos?_start=$start&_limit=$limit');
+      
+      final response = await http.get(
+        uri,
+        headers: {'Accept': 'application/json'},
+      ).timeout(
+        const Duration(seconds: 10),
+        onTimeout: () => throw Exception('Request timeout'),
+      );
+
+      if (response.statusCode != 200) {
+        throw Exception('Failed to fetch todos: ${response.statusCode}');
+      }
+
+      final data = jsonDecode(response.body) as List<dynamic>;
+      
+      if (data.isEmpty) {
+        return [];
+      }
+
+      // Get cached todos to preserve favorite status
+      final cached = await loadCachedTodos();
+      final favoritesById = {
+        for (final item in cached) item.id: item.isFavorite,
+      };
+
+      final fetched = data
+          .map((json) => TodoModel.fromJson(
+                json as Map<String, dynamic>,
+                isFavorite: favoritesById[json['id'] as int] ?? false,
+              ))
+          .toList();
+
+      return fetched;
+    } catch (e) {
+      // Return cached data if available, otherwise rethrow
+      final cached = await loadCachedTodos();
+      if (cached.isNotEmpty) {
+        return cached;
+      }
+      throw Exception('Failed to fetch todos: $e');
     }
-    final data = jsonDecode(response.body) as List<dynamic>;
-    final cached = await loadCachedTodos();
-    final favoritesById = {
-      for (final item in cached) item.id: item.isFavorite,
-    };
-    final fetched = data
-        .map((json) => TodoModel.fromJson(
-              json as Map<String, dynamic>,
-              isFavorite: favoritesById[json['id'] as int] ?? false,
-            ))
-        .toList();
-    return fetched;
   }
 
   @override

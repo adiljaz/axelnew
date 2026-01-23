@@ -4,6 +4,7 @@ import 'package:forinterview/app/routes.dart';
 import 'package:forinterview/core/theme/app_theme.dart';
 import 'package:forinterview/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:forinterview/features/settings/presentation/bloc/settings_bloc.dart';
+import 'package:forinterview/features/todos/presentation/bloc/todo_bloc.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -131,10 +132,16 @@ class SettingsScreen extends StatelessWidget {
                               ),
                               SizedBox(height: spacing),
                               ElevatedButton.icon(
-                                onPressed: () {
+                                onPressed: () async {
+                                  // Clear cache
                                   context
                                       .read<SettingsBloc>()
                                       .add(const SettingsEvent.clearCacheRequested());
+
+                                  // Also refresh todo data
+                                  context.read<TodoBloc>().add(const TodoEvent.refreshRequested());
+
+                                  // Show success message
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
                                       content: Text(
